@@ -12,6 +12,7 @@ let cleared = 0;
 let revealed = false;
 let options = null;
 let picked = null;
+let heard = false;
 let micFailed = false;
 let tab = 'study';
 let notice = '';
@@ -70,7 +71,14 @@ function play() {
   if (!c || audio.isRecording()) return;
   dialIdle();
   $('dial').classList.add('playing');
-  audio.playSentence(c.s, rate, dialIdle, () => fail('Máy không phát được giọng tiếng Trung. Chạy workflow tạo mp3.'));
+  const done = () => {
+    dialIdle();
+    // Chỉ mở đáp án khi đúng thẻ đó phát hết câu
+    if (current() === null || current().key !== c.key || heard) return;
+    heard = true;
+    if (c.mode === 'listen' && !revealed && tab === 'study') render();
+  };
+  audio.playSentence(c.s, rate, done, () => fail('Máy không phát được giọng tiếng Trung. Chạy workflow tạo mp3.'), dialIdle);
 }
 
 async function toggleRecord() {
@@ -92,6 +100,7 @@ function resetCard() {
   revealed = false;
   options = null;
   picked = null;
+  heard = false;
 }
 
 function shuffle(list) {
@@ -166,6 +175,8 @@ function renderStudy(body, actions) {
     const hanzi = el('p', 'hanzi', c.s.zh);
     hanzi.lang = 'zh-CN';
     body.append(el('p', 'pinyin', c.s.pinyin), el('p', 'meaning', c.s.vi), hanzi);
+  } else if (listening && !heard) {
+    body.append(el('p', 'title', 'Nghe hết câu rồi chọn nghĩa'));
   } else if (listening) {
     options ??= makeOptions(c.s);
     const list = el('div', 'options');
@@ -193,7 +204,7 @@ function renderStudy(body, actions) {
 
   const main = el('div', 'actions');
   if (choosing) {
-    main.append(button('Nghe', play));
+    main.append(button(heard ? 'Nghe lại' : 'Nghe', play));
   } else if (revealed) {
     if (listening) main.append(button('Nghe mẫu', play, true));
     const grades = correct
