@@ -1,5 +1,6 @@
 import * as srs from './srs.js';
 import * as audio from './audio.js';
+import * as speech from './speech.js';
 
 const $ = (id) => document.getElementById(id);
 const TICKS = 48;
@@ -13,6 +14,7 @@ let revealed = false;
 let options = null;
 let picked = null;
 let heard = false;
+let result = null;
 let micFailed = false;
 let tab = 'study';
 let notice = '';
@@ -68,7 +70,7 @@ function fail(message) {
 
 function play() {
   const c = current();
-  if (!c || audio.isRecording()) return;
+  if (!c || audio.isRecording() || speech.isListening()) return;
   dialIdle();
   $('dial').classList.add('playing');
   const done = () => {
@@ -90,10 +92,51 @@ async function toggleRecord() {
     dialIdle();
     $('dial').classList.add('recording');
     render();
-  } catch {
+  } catch (e) {
     micFailed = true;
-    fail('Không mở được mic. Cấp quyền mic và mở app qua HTTPS.');
+    fail(`Không mở được mic (${e.name}). Cấp quyền mic rồi thử lại.`);
   }
+}
+
+const SPEECH_ERRORS = {
+  'not-allowed': 'Mic hoặc nhận dạng giọng nói đang bị chặn.',
+  'service-not-allowed': 'Bật Đọc chính tả trên iPhone. Mở bằng icon mà vẫn lỗi thì thử Safari.',
+  'no-speech': 'Không nghe thấy gì, nói lại.',
+  network: 'Nhận dạng giọng nói cần mạng.',
+};
+
+function check() {
+  if (speech.isListening()) { speech.finish(); return; }
+  const c = current();
+  audio.stopRecording();
+  audio.stop();
+  dialIdle();
+  notice = '';
+  result = null;
+  speech.listen((text) => {
+    dialIdle();
+    result = speech.compare(c.s.zh, text);
+    revealed = true;
+    render();
+  }, (code) => {
+    // Máy không nhận dạng được thì vẫn cho tự chấm để khỏi kẹt thẻ
+    if (code !== 'no-speech') micFailed = true;
+    fail(`${SPEECH_ERRORS[code] ?? 'Không chấm được.'} (${code})`);
+  });
+  if (speech.isListening()) $('dial').classList.add('recording');
+  render();
+}
+
+function scoreView(s) {
+  const box = el('div', 'score');
+  box.append(el('p', 'verdict', result.score >= 80 ? `Khớp ${result.score}%. Ổn.` : `Khớp ${result.score}%. Nói lại thử.`));
+  const syllables = s.syllables?.split(' ');
+  const row = el('p', 'syllables');
+  result.chars.forEach((ch, i) => {
+    row.append(el('span', result.hits[i] ? 'hit' : 'miss', syllables?.[i] ?? ch), ' ');
+  });
+  box.append(row, el('p', 'eyebrow', `Máy nghe được: ${result.heard}`));
+  return box;
 }
 
 function resetCard() {
@@ -101,6 +144,8 @@ function resetCard() {
   options = null;
   picked = null;
   heard = false;
+  result = null;
+  speech.cancel();
 }
 
 function shuffle(list) {
@@ -161,8 +206,9 @@ function renderStudy(body, actions) {
   }
   const listening = c.mode === 'listen';
   const recording = audio.isRecording();
+  const checking = speech.isListening();
   setDial(total ? cleared / total : 0, queue.length,
-    recording ? 'đang thu, chạm để dừng' : listening || revealed ? 'còn lại · chạm để nghe' : 'còn lại');
+    checking ? 'đang nghe mày nói' : recording ? 'đang thu, chạm để dừng' : listening || revealed ? 'còn lại · chạm để nghe' : 'còn lại');
   body.append(el('p', 'eyebrow', `${c.s.topic} · ${listening ? 'Nghe hiểu' : 'Nói'}`));
 
   const choosing = listening && !revealed;
@@ -190,6 +236,8 @@ function renderStudy(body, actions) {
     body.append(el('p', 'title', c.s.vi), el('p', 'meaning', 'Nói câu này bằng tiếng Trung.'));
   }
 
+  if (result) body.append(scoreView(c.s));
+
   if (!choosing) {
     const row = el('div', 'actions');
     row.append(button(recording ? 'Dừng' : audio.hasTake() ? 'Thu lại' : 'Thu âm', toggleRecord, true));
@@ -197,37 +245,47 @@ function renderStudy(body, actions) {
       dialIdle();
       audio.playTake(dialIdle, () => fail('Không phát được bản thu.'));
     }, true);
-    mine.disabled = recording || !audio.hasTake();
+    mine.disabled = recording || checking || !audio.hasTake();
+    row.firstChild.disabled = checking;
     row.append(mine);
     actions.push(row);
   }
 
+  const checkButton = speech.supported ? button(checking ? 'Xong' : 'Chấm nói', check, result !== null) : null;
+  if (checkButton) checkButton.disabled = recording;
+
   const main = el('div', 'actions');
   if (choosing) {
     main.append(button(heard ? 'Nghe lại' : 'Nghe', play));
-  } else if (revealed) {
-    if (listening) main.append(button('Nghe mẫu', play, true));
-    const grades = correct
-      ? [button('Chưa được', () => answer(false), true), button('Được', () => answer(true))]
-      : [button('Học lại sau', () => answer(false))];
-    // Thẻ nghe bắt buộc nói lại rồi mới chấm, trừ khi máy không mở được mic
-    if (listening) grades.forEach((b) => { b.disabled = recording || (!audio.hasTake() && !micFailed); });
-    if (listening) {
-      const row = el('div', 'actions');
-      row.append(...grades);
-      actions.push(main, row);
-      return;
-    }
-    main.append(...grades);
-  } else {
+    actions.push(main);
+    return;
+  }
+  if (revealed) main.append(button('Nghe mẫu', play, true));
+  if (checkButton) main.append(checkButton);
+  if (!revealed) {
     main.append(button('Lật đáp án', () => {
       audio.stopRecording();
+      speech.cancel();
+      dialIdle();
       revealed = true;
       render();
       play();
-    }));
+    }, checkButton !== null));
+    actions.push(main);
+    return;
   }
-  actions.push(main);
+
+  const suggestOk = result === null || result.score >= 80;
+  const grades = correct
+    ? [button('Chưa được', () => answer(false), suggestOk), button('Được', () => answer(true), !suggestOk)]
+    : [button('Học lại sau', () => answer(false))];
+  // Thẻ nghe bắt buộc nói lại rồi mới chấm, trừ khi máy không mở được mic
+  const spoke = audio.hasTake() || result !== null || micFailed;
+  grades.forEach((g) => { g.disabled = recording || checking || (listening && !spoke); });
+  const gradeRow = el('div', 'actions');
+  gradeRow.append(...grades);
+  if (main.childElementCount) actions.push(main);
+  actions.push(gradeRow);
 }
 
 function exportData() {
@@ -288,6 +346,7 @@ function render() {
 
 function showTab(name) {
   tab = name;
+  speech.cancel();
   audio.discardTake();
   audio.stop();
   dialIdle();
@@ -321,6 +380,7 @@ async function init() {
   $('dialButton').addEventListener('click', () => {
     if (tab !== 'study') return;
     if (audio.isRecording()) { audio.stopRecording(); return; }
+    if (speech.isListening()) { speech.finish(); return; }
     if (current()?.mode === 'listen' || revealed) play();
   });
   document.addEventListener('visibilitychange', () => {

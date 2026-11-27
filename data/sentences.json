@@ -4,139 +4,159 @@
     "topic": "Chào hỏi",
     "zh": "你好",
     "pinyin": "nǐ hǎo",
-    "vi": "Xin chào"
+    "vi": "Xin chào",
+    "syllables": "nǐ hǎo"
   },
   {
     "id": "greet-02",
     "topic": "Chào hỏi",
     "zh": "您好",
     "pinyin": "nín hǎo",
-    "vi": "Chào ông/bà (lịch sự)"
+    "vi": "Chào ông/bà (lịch sự)",
+    "syllables": "nín hǎo"
   },
   {
     "id": "greet-03",
     "topic": "Chào hỏi",
     "zh": "早上好",
     "pinyin": "zǎoshang hǎo",
-    "vi": "Chào buổi sáng"
+    "vi": "Chào buổi sáng",
+    "syllables": "zǎo shang hǎo"
   },
   {
     "id": "greet-04",
     "topic": "Chào hỏi",
     "zh": "晚上好",
     "pinyin": "wǎnshang hǎo",
-    "vi": "Chào buổi tối"
+    "vi": "Chào buổi tối",
+    "syllables": "wǎn shang hǎo"
   },
   {
     "id": "greet-05",
     "topic": "Chào hỏi",
     "zh": "你好吗？",
     "pinyin": "Nǐ hǎo ma?",
-    "vi": "Bạn khỏe không?"
+    "vi": "Bạn khỏe không?",
+    "syllables": "nǐ hǎo ma"
   },
   {
     "id": "greet-06",
     "topic": "Chào hỏi",
     "zh": "我很好，谢谢。",
     "pinyin": "Wǒ hěn hǎo, xièxie.",
-    "vi": "Tôi khỏe, cảm ơn."
+    "vi": "Tôi khỏe, cảm ơn.",
+    "syllables": "wǒ hěn hǎo xiè xie"
   },
   {
     "id": "greet-07",
     "topic": "Chào hỏi",
     "zh": "你呢？",
     "pinyin": "Nǐ ne?",
-    "vi": "Còn bạn thì sao?"
+    "vi": "Còn bạn thì sao?",
+    "syllables": "nǐ ne"
   },
   {
     "id": "greet-08",
     "topic": "Chào hỏi",
     "zh": "谢谢你。",
     "pinyin": "Xièxie nǐ.",
-    "vi": "Cảm ơn bạn."
+    "vi": "Cảm ơn bạn.",
+    "syllables": "xiè xie nǐ"
   },
   {
     "id": "greet-09",
     "topic": "Chào hỏi",
     "zh": "不客气。",
     "pinyin": "Bú kèqi.",
-    "vi": "Không có gì."
+    "vi": "Không có gì.",
+    "syllables": "bú kè qi"
   },
   {
     "id": "greet-10",
     "topic": "Chào hỏi",
     "zh": "对不起。",
     "pinyin": "Duìbuqǐ.",
-    "vi": "Xin lỗi."
+    "vi": "Xin lỗi.",
+    "syllables": "duì bu qǐ"
   },
   {
     "id": "greet-11",
     "topic": "Chào hỏi",
     "zh": "没关系。",
     "pinyin": "Méi guānxi.",
-    "vi": "Không sao."
+    "vi": "Không sao.",
+    "syllables": "méi guān xi"
   },
   {
     "id": "greet-12",
     "topic": "Chào hỏi",
     "zh": "请问……",
     "pinyin": "Qǐngwèn……",
-    "vi": "Cho hỏi..."
+    "vi": "Cho hỏi...",
+    "syllables": "qǐng wèn"
   },
   {
     "id": "greet-13",
     "topic": "Chào hỏi",
     "zh": "你叫什么名字？",
     "pinyin": "Nǐ jiào shénme míngzi?",
-    "vi": "Bạn tên là gì?"
+    "vi": "Bạn tên là gì?",
+    "syllables": "nǐ jiào shén me míng zi"
   },
   {
     "id": "greet-14",
     "topic": "Chào hỏi",
     "zh": "我叫阿明。",
     "pinyin": "Wǒ jiào Āmíng.",
-    "vi": "Tôi tên là Minh."
+    "vi": "Tôi tên là Minh.",
+    "syllables": "wǒ jiào Ā míng"
   },
   {
     "id": "greet-15",
     "topic": "Chào hỏi",
     "zh": "我是越南人。",
     "pinyin": "Wǒ shì Yuènán rén.",
-    "vi": "Tôi là người Việt Nam."
+    "vi": "Tôi là người Việt Nam.",
+    "syllables": "wǒ shì Yuè nán rén"
   },
   {
     "id": "greet-16",
     "topic": "Chào hỏi",
     "zh": "很高兴认识你。",
     "pinyin": "Hěn gāoxìng rènshi nǐ.",
-    "vi": "Rất vui được quen bạn."
+    "vi": "Rất vui được quen bạn.",
+    "syllables": "hěn gāo xìng rèn shi nǐ"
   },
   {
     "id": "greet-17",
     "topic": "Chào hỏi",
     "zh": "我听不懂。",
     "pinyin": "Wǒ tīng bu dǒng.",
-    "vi": "Tôi nghe không hiểu."
+    "vi": "Tôi nghe không hiểu.",
+    "syllables": "wǒ tīng bu dǒng"
   },
   {
     "id": "greet-18",
     "topic": "Chào hỏi",
     "zh": "请再说一遍。",
     "pinyin": "Qǐng zài shuō yí biàn.",
-    "vi": "Xin nói lại một lần."
+    "vi": "Xin nói lại một lần.",
+    "syllables": "qǐng zài shuō yí biàn"
   },
   {
     "id": "greet-19",
     "topic": "Chào hỏi",
     "zh": "请说慢一点。",
     "pinyin": "Qǐng shuō màn yìdiǎn.",
-    "vi": "Xin nói chậm một chút."
+    "vi": "Xin nói chậm một chút.",
+    "syllables": "qǐng shuō màn yì diǎn"
   },
   {
     "id": "greet-20",
     "topic": "Chào hỏi",
     "zh": "再见。",
     "pinyin": "Zàijiàn.",
-    "vi": "Tạm biệt."
+    "vi": "Tạm biệt.",
+    "syllables": "zài jiàn"
   }
 ]

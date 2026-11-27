@@ -14,4 +14,4 @@ Mở `http://localhost:8000`.
 3. Tab Actions > Generate audio > Run workflow (tạo `mp3`).
 
 ## Thêm câu
-Sửa `data/sentences.json`, mỗi câu một `id` không trùng. Câu mới được học theo thứ tự trong file.
+Sửa `data/sentences.json`, mỗi câu một `id` không trùng; `syllables` là pinyin tách từng âm tiết, khớp từng chữ Hán. Câu mới được học theo thứ tự trong file.
