@@ -316,6 +316,16 @@ function importData() {
   input.click();
 }
 
+function resetData() {
+  if (!confirm('Xóa toàn bộ tiến độ và học lại từ đầu?')) return;
+  const fresh = srs.reset();
+  state = fresh.state;
+  notice = fresh.saved ? '' : 'Trình duyệt không cho lưu tiến độ.';
+  micFailed = false;
+  startSession();
+  showTab('study');
+}
+
 function renderStats(body, actions) {
   const learned = sentences.filter((s) => state.cards[`${s.id}:listen`]).length;
   const solid = Object.values(state.cards).filter((c) => c.box >= 4).length;
@@ -333,7 +343,9 @@ function renderStats(body, actions) {
   body.append(el('p', 'title', 'Tiến độ'), metrics);
   const row = el('div', 'actions');
   row.append(button('Nhập file', importData, true), button('Xuất file', exportData));
-  actions.push(row);
+  const danger = el('div', 'actions');
+  danger.append(button('Học lại từ đầu', resetData, true));
+  actions.push(row, danger);
 }
 
 function render() {

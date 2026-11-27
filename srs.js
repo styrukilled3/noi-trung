@@ -18,6 +18,11 @@ export function isValid(s) {
     && Object.values(s.log).every((d) => d && Number.isFinite(d.new) && Number.isFinite(d.done));
 }
 
+export function reset() {
+  const state = empty();
+  return { state, saved: save(state) };
+}
+
 export function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
