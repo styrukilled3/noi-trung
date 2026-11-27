@@ -1,0 +1,142 @@
+[
+  {
+    "id": "greet-01",
+    "topic": "Chào hỏi",
+    "zh": "你好",
+    "pinyin": "nǐ hǎo",
+    "vi": "Xin chào"
+  },
+  {
+    "id": "greet-02",
+    "topic": "Chào hỏi",
+    "zh": "您好",
+    "pinyin": "nín hǎo",
+    "vi": "Chào ông/bà (lịch sự)"
+  },
+  {
+    "id": "greet-03",
+    "topic": "Chào hỏi",
+    "zh": "早上好",
+    "pinyin": "zǎoshang hǎo",
+    "vi": "Chào buổi sáng"
+  },
+  {
+    "id": "greet-04",
+    "topic": "Chào hỏi",
+    "zh": "晚上好",
+    "pinyin": "wǎnshang hǎo",
+    "vi": "Chào buổi tối"
+  },
+  {
+    "id": "greet-05",
+    "topic": "Chào hỏi",
+    "zh": "你好吗？",
+    "pinyin": "Nǐ hǎo ma?",
+    "vi": "Bạn khỏe không?"
+  },
+  {
+    "id": "greet-06",
+    "topic": "Chào hỏi",
+    "zh": "我很好，谢谢。",
+    "pinyin": "Wǒ hěn hǎo, xièxie.",
+    "vi": "Tôi khỏe, cảm ơn."
+  },
+  {
+    "id": "greet-07",
+    "topic": "Chào hỏi",
+    "zh": "你呢？",
+    "pinyin": "Nǐ ne?",
+    "vi": "Còn bạn thì sao?"
+  },
+  {
+    "id": "greet-08",
+    "topic": "Chào hỏi",
+    "zh": "谢谢你。",
+    "pinyin": "Xièxie nǐ.",
+    "vi": "Cảm ơn bạn."
+  },
+  {
+    "id": "greet-09",
+    "topic": "Chào hỏi",
+    "zh": "不客气。",
+    "pinyin": "Bú kèqi.",
+    "vi": "Không có gì."
+  },
+  {
+    "id": "greet-10",
+    "topic": "Chào hỏi",
+    "zh": "对不起。",
+    "pinyin": "Duìbuqǐ.",
+    "vi": "Xin lỗi."
+  },
+  {
+    "id": "greet-11",
+    "topic": "Chào hỏi",
+    "zh": "没关系。",
+    "pinyin": "Méi guānxi.",
+    "vi": "Không sao."
+  },
+  {
+    "id": "greet-12",
+    "topic": "Chào hỏi",
+    "zh": "请问……",
+    "pinyin": "Qǐngwèn……",
+    "vi": "Cho hỏi..."
+  },
+  {
+    "id": "greet-13",
+    "topic": "Chào hỏi",
+    "zh": "你叫什么名字？",
+    "pinyin": "Nǐ jiào shénme míngzi?",
+    "vi": "Bạn tên là gì?"
+  },
+  {
+    "id": "greet-14",
+    "topic": "Chào hỏi",
+    "zh": "我叫阿明。",
+    "pinyin": "Wǒ jiào Āmíng.",
+    "vi": "Tôi tên là Minh."
+  },
+  {
+    "id": "greet-15",
+    "topic": "Chào hỏi",
+    "zh": "我是越南人。",
+    "pinyin": "Wǒ shì Yuènán rén.",
+    "vi": "Tôi là người Việt Nam."
+  },
+  {
+    "id": "greet-16",
+    "topic": "Chào hỏi",
+    "zh": "很高兴认识你。",
+    "pinyin": "Hěn gāoxìng rènshi nǐ.",
+    "vi": "Rất vui được quen bạn."
+  },
+  {
+    "id": "greet-17",
+    "topic": "Chào hỏi",
+    "zh": "我听不懂。",
+    "pinyin": "Wǒ tīng bu dǒng.",
+    "vi": "Tôi nghe không hiểu."
+  },
+  {
+    "id": "greet-18",
+    "topic": "Chào hỏi",
+    "zh": "请再说一遍。",
+    "pinyin": "Qǐng zài shuō yí biàn.",
+    "vi": "Xin nói lại một lần."
+  },
+  {
+    "id": "greet-19",
+    "topic": "Chào hỏi",
+    "zh": "请说慢一点。",
+    "pinyin": "Qǐng shuō màn yìdiǎn.",
+    "vi": "Xin nói chậm một chút."
+  },
+  {
+    "id": "greet-20",
+    "topic": "Chào hỏi",
+    "zh": "再见。",
+    "pinyin": "Zàijiàn.",
+    "vi": "Tạm biệt."
+  }
+]

@@ -1,0 +1,266 @@
+import * as srs from './srs.js';
+import * as audio from './audio.js';
+
+const $ = (id) => document.getElementById(id);
+const TICKS = 48;
+
+let sentences = [];
+let state = srs.load();
+let queue = [];
+let total = 0;
+let cleared = 0;
+let revealed = false;
+let tab = 'study';
+let notice = '';
+let day = srs.today();
+let rate = 1;
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function button(label, onClick, ghost = false) {
+  const b = el('button', ghost ? 'pill ghost' : 'pill', label);
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function drawTicks() {
+  const ns = 'http://www.w3.org/2000/svg';
+  for (let i = 0; i < TICKS; i += 1) {
+    const line = document.createElementNS(ns, 'line');
+    line.setAttribute('x1', 100);
+    line.setAttribute('x2', 100);
+    line.setAttribute('y1', 8);
+    line.setAttribute('y2', 22);
+    line.setAttribute('transform', `rotate(${(360 / TICKS) * i} 100 100)`);
+    line.style.setProperty('--i', i);
+    $('ticks').append(line);
+  }
+}
+
+function setDial(ratio, value, label) {
+  [...$('ticks').children].forEach((t, i) => t.classList.toggle('on', i < Math.round(ratio * TICKS)));
+  $('dialValue').textContent = value;
+  $('dialLabel').textContent = label;
+}
+
+const current = () => {
+  if (!queue.length) return null;
+  const [id, mode] = queue[0].split(':');
+  return { key: queue[0], mode, s: sentences.find((x) => x.id === id) };
+};
+
+const dialIdle = () => $('dial').classList.remove('playing', 'recording');
+
+function fail(message) {
+  dialIdle();
+  notice = message;
+  render();
+}
+
+function play() {
+  const c = current();
+  if (!c || audio.isRecording()) return;
+  dialIdle();
+  $('dial').classList.add('playing');
+  audio.playSentence(c.s, rate, dialIdle, () => fail('Máy không phát được giọng tiếng Trung. Chạy workflow tạo mp3.'));
+}
+
+async function toggleRecord() {
+  if (audio.isRecording()) { audio.stopRecording(); return; }
+  notice = '';
+  try {
+    const started = await audio.startRecording(() => { dialIdle(); render(); });
+    if (!started) return;
+    dialIdle();
+    $('dial').classList.add('recording');
+    render();
+  } catch {
+    fail('Không mở được mic. Cấp quyền mic và mở app qua HTTPS.');
+  }
+}
+
+function startSession() {
+  audio.discardTake();
+  audio.stop();
+  dialIdle();
+  day = srs.today();
+  queue = srs.buildQueue(state, sentences);
+  total = queue.length;
+  cleared = 0;
+  revealed = false;
+  render();
+}
+
+function answer(ok) {
+  const key = queue.shift();
+  srs.grade(state, key, ok);
+  notice = srs.save(state) ? '' : 'Trình duyệt không cho lưu tiến độ.';
+  if (ok) cleared += 1; else queue.push(key);
+  audio.discardTake();
+  audio.stop();
+  dialIdle();
+  revealed = false;
+  render();
+  if (current()?.mode === 'listen') play();
+}
+
+function renderStudy(body, actions) {
+  const c = current();
+  if (!c) {
+    const done = state.log[srs.today()]?.done ?? 0;
+    setDial(done ? 1 : 0, srs.streak(state), 'ngày liên tiếp');
+    body.append(
+      el('p', 'title', done ? 'Xong bài hôm nay' : 'Chưa có thẻ nào đến hạn'),
+      el('p', 'meaning', 'Quay lại vào ngày mai.'),
+    );
+    return;
+  }
+  const listening = c.mode === 'listen';
+  const recording = audio.isRecording();
+  setDial(total ? cleared / total : 0, queue.length,
+    recording ? 'đang thu, chạm để dừng' : listening || revealed ? 'còn lại · chạm để nghe' : 'còn lại');
+  body.append(el('p', 'eyebrow', `${c.s.topic} · ${listening ? 'Nghe hiểu' : 'Nói'}`));
+
+  if (revealed) {
+    const hanzi = el('p', 'hanzi', c.s.zh);
+    hanzi.lang = 'zh-CN';
+    body.append(el('p', 'pinyin', c.s.pinyin), el('p', 'meaning', c.s.vi), hanzi);
+  } else if (listening) {
+    body.append(el('p', 'title', 'Câu này nghĩa là gì?'), el('p', 'meaning', 'Nghe, đoán nghĩa rồi mới lật.'));
+  } else {
+    body.append(el('p', 'title', c.s.vi), el('p', 'meaning', 'Nói câu này bằng tiếng Trung.'));
+  }
+
+  if (revealed || !listening) {
+    const row = el('div', 'actions');
+    row.append(button(recording ? 'Dừng' : 'Thu âm', toggleRecord, true));
+    const mine = button('Nghe lại tao', () => {
+      dialIdle();
+      audio.playTake(dialIdle, () => fail('Không phát được bản thu.'));
+    }, true);
+    mine.disabled = recording || !audio.hasTake();
+    row.append(mine);
+    actions.push(row);
+  }
+
+  const main = el('div', 'actions');
+  if (revealed) {
+    main.append(button('Chưa được', () => answer(false), true), button('Được', () => answer(true)));
+  } else {
+    if (listening) main.append(button('Nghe', play, true));
+    const flip = button('Lật đáp án', () => {
+      audio.stopRecording();
+      revealed = true;
+      render();
+      if (!listening) play();
+    });
+    main.append(flip);
+  }
+  actions.push(main);
+}
+
+function exportData() {
+  const a = el('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(state)], { type: 'application/json' }));
+  a.download = `noi-trung-${srs.today()}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function importData() {
+  const input = el('input');
+  input.type = 'file';
+  input.accept = '.json,application/json';
+  input.onchange = async () => {
+    try {
+      const data = JSON.parse(await input.files[0].text());
+      if (!srs.isValid(data)) throw new Error('invalid');
+      if (!confirm('Ghi đè tiến độ hiện tại?')) return;
+      state = data;
+      notice = srs.save(state) ? 'Đã nhập tiến độ.' : 'Trình duyệt không cho lưu tiến độ.';
+      startSession();
+      showTab('stats');
+    } catch {
+      fail('File không đúng định dạng.');
+    }
+  };
+  input.click();
+}
+
+function renderStats(body, actions) {
+  const learned = sentences.filter((s) => state.cards[`${s.id}:listen`]).length;
+  const solid = Object.values(state.cards).filter((c) => c.box >= 4).length;
+  setDial(sentences.length ? learned / sentences.length : 0, learned, `trên ${sentences.length} câu đã học`);
+  const metrics = el('div', 'metrics');
+  for (const [value, label] of [
+    [srs.streak(state), 'ngày liên tiếp'],
+    [srs.dueKeys(state, sentences).length, 'thẻ đến hạn'],
+    [solid, 'thẻ đã chắc'],
+  ]) {
+    const item = el('div');
+    item.append(el('b', '', value), el('span', '', label));
+    metrics.append(item);
+  }
+  body.append(el('p', 'title', 'Tiến độ'), metrics);
+  const row = el('div', 'actions');
+  row.append(button('Nhập file', importData, true), button('Xuất file', exportData));
+  actions.push(row);
+}
+
+function render() {
+  const body = el('div', 'body');
+  const actions = [];
+  (tab === 'study' ? renderStudy : renderStats)(body, actions);
+  if (notice) body.append(el('p', 'eyebrow', notice));
+  $('sheet').replaceChildren(body, ...actions);
+}
+
+function showTab(name) {
+  tab = name;
+  audio.discardTake();
+  audio.stop();
+  dialIdle();
+  document.querySelectorAll('[data-tab]').forEach((b) => {
+    if (b.dataset.tab === name) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
+  render();
+}
+
+async function init() {
+  drawTicks();
+  try {
+    const res = await fetch('data/sentences.json', { cache: 'no-cache' });
+    if (!res.ok) throw new Error(res.status);
+    sentences = await res.json();
+  } catch {
+    $('sheet').replaceChildren(el('p', 'body', 'Không tải được dữ liệu. Chạy qua web server, đừng mở file trực tiếp.'));
+    return;
+  }
+  await audio.loadManifest();
+  window.speechSynthesis?.getVoices();
+
+  document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { notice = ''; showTab(b.dataset.tab); }));
+  $('speed').addEventListener('click', () => {
+    rate = rate === 1 ? 0.75 : 1;
+    $('speed').textContent = `${rate}x`;
+    $('speed').setAttribute('aria-pressed', rate !== 1);
+  });
+  $('dialButton').setAttribute('aria-label', 'Nghe câu mẫu hoặc dừng thu');
+  $('dialButton').addEventListener('click', () => {
+    if (tab !== 'study') return;
+    if (audio.isRecording()) { audio.stopRecording(); return; }
+    if (current()?.mode === 'listen' || revealed) play();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && day !== srs.today()) startSession();
+  });
+  startSession();
+}
+
+init();

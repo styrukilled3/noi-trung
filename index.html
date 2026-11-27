@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1e1d1c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Nói Trung</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <nav class="tabs" aria-label="Màn hình">
+        <button data-tab="study" aria-current="page">Học</button>
+        <button data-tab="stats">Tiến độ</button>
+      </nav>
+      <button id="speed" class="chip" aria-pressed="false">1x</button>
+    </header>
+
+    <section class="stage">
+      <div class="dial" id="dial">
+        <svg viewBox="0 0 200 200" aria-hidden="true"><g id="ticks"></g></svg>
+        <button id="dialButton" class="dial-core">
+          <span id="dialValue" class="dial-value">0</span>
+          <span id="dialLabel" class="dial-label"></span>
+        </button>
+      </div>
+    </section>
+
+    <section class="sheet" id="sheet" aria-live="polite"></section>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

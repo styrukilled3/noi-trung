@@ -1,0 +1,63 @@
+:root {
+  --night: #1e1d1c;
+  --night-2: #3a3836;
+  --cream: #ebe7df;
+  --ink: #24221f;
+  --muted: #6a655e;
+  --mist: #a29d95;
+  --accent: #ff7a50;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: var(--night); }
+body {
+  font-family: "Be Vietnam Pro", system-ui, sans-serif;
+  color: var(--cream);
+  -webkit-tap-highlight-color: transparent;
+}
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; touch-action: manipulation; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:disabled { opacity: .4; cursor: default; }
+
+.app { display: flex; flex-direction: column; max-width: 440px; min-height: 100dvh; margin: 0 auto; }
+.top { display: flex; justify-content: space-between; align-items: center; padding: calc(env(safe-area-inset-top) + 16px) 20px 0; }
+.tabs, .chip { background: var(--night-2); border-radius: 99px; }
+.tabs { display: flex; padding: 4px; }
+.tabs button { min-height: 36px; padding: 0 16px; border-radius: 99px; font-size: 13px; color: var(--mist); }
+.tabs [aria-current] { background: var(--cream); color: var(--ink); font-weight: 500; }
+.chip { width: 56px; height: 44px; font-size: 13px; }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--ink); font-weight: 600; }
+
+.stage { flex: 1; display: grid; place-items: center; padding: 16px; min-height: 270px; }
+.dial { position: relative; width: min(72vw, 36dvh, 300px); min-width: 230px; aspect-ratio: 1; }
+.dial svg { width: 100%; height: 100%; }
+.dial line { stroke: var(--night-2); stroke-width: 1.6; stroke-linecap: round; transition: stroke .3s; }
+.dial line.on { stroke: var(--cream); stroke-width: 2.6; }
+.dial.playing line, .dial.recording line { animation: pulse .9s ease-in-out infinite alternate; animation-delay: calc(var(--i) * -70ms); }
+.dial.recording line { stroke: var(--accent); }
+@keyframes pulse { from { opacity: .25; } to { opacity: 1; } }
+.dial-core { position: absolute; inset: 20%; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.dial-value { font-size: 56px; font-weight: 300; letter-spacing: -.03em; line-height: 1; }
+.dial-label { margin-top: 8px; font-size: 12px; color: var(--mist); }
+
+.sheet {
+  background: var(--cream); color: var(--ink);
+  margin: 0 8px calc(env(safe-area-inset-bottom) + 8px);
+  border-radius: 36px; padding: 28px 16px 16px;
+  min-height: 330px; display: flex; flex-direction: column; text-align: center;
+}
+.body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 0 8px 20px; }
+.eyebrow { font-size: 12px; color: var(--muted); }
+.title { font-size: 24px; font-weight: 600; line-height: 1.35; text-wrap: balance; }
+.pinyin { font-size: 24px; font-weight: 500; line-height: 1.4; }
+.meaning { font-size: 16px; }
+.hanzi { font-size: 15px; color: var(--muted); }
+.metrics { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 16px; }
+.metrics b { display: block; font-size: 30px; font-weight: 300; }
+.metrics span { font-size: 11px; color: var(--muted); }
+
+.actions { display: flex; gap: 8px; }
+.pill { flex: 1; min-height: 56px; padding: 0 12px; border-radius: 99px; background: var(--night); color: var(--cream); font-size: 14px; font-weight: 500; }
+.pill.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.actions + .actions { margin-top: 8px; }
+
+@media (prefers-reduced-motion: reduce) { .dial line { animation: none !important; transition: none; } }
