@@ -10,6 +10,9 @@ let queue = [];
 let total = 0;
 let cleared = 0;
 let revealed = false;
+let options = null;
+let picked = null;
+let micFailed = false;
 let tab = 'study';
 let notice = '';
 let day = srs.today();
@@ -80,8 +83,35 @@ async function toggleRecord() {
     $('dial').classList.add('recording');
     render();
   } catch {
+    micFailed = true;
     fail('Không mở được mic. Cấp quyền mic và mở app qua HTTPS.');
   }
+}
+
+function resetCard() {
+  revealed = false;
+  options = null;
+  picked = null;
+}
+
+function shuffle(list) {
+  for (let i = list.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  return list;
+}
+
+function makeOptions(s) {
+  const others = [...new Set(sentences.map((x) => x.vi).filter((vi) => vi !== s.vi))];
+  return shuffle([s.vi, ...shuffle(others).slice(0, 3)]);
+}
+
+function choose(vi) {
+  picked = vi;
+  revealed = true;
+  render();
+  play();
 }
 
 function startSession() {
@@ -92,7 +122,7 @@ function startSession() {
   queue = srs.buildQueue(state, sentences);
   total = queue.length;
   cleared = 0;
-  revealed = false;
+  resetCard();
   render();
 }
 
@@ -104,7 +134,7 @@ function answer(ok) {
   audio.discardTake();
   audio.stop();
   dialIdle();
-  revealed = false;
+  resetCard();
   render();
   if (current()?.mode === 'listen') play();
 }
@@ -126,19 +156,32 @@ function renderStudy(body, actions) {
     recording ? 'đang thu, chạm để dừng' : listening || revealed ? 'còn lại · chạm để nghe' : 'còn lại');
   body.append(el('p', 'eyebrow', `${c.s.topic} · ${listening ? 'Nghe hiểu' : 'Nói'}`));
 
+  const choosing = listening && !revealed;
+  const correct = !listening || picked === c.s.vi;
+
   if (revealed) {
+    if (listening) {
+      body.append(el('p', correct ? 'verdict' : 'verdict wrong', correct ? 'Chọn đúng. Giờ nói lại.' : `Sai, mày chọn: ${picked}. Nói lại câu này.`));
+    }
     const hanzi = el('p', 'hanzi', c.s.zh);
     hanzi.lang = 'zh-CN';
     body.append(el('p', 'pinyin', c.s.pinyin), el('p', 'meaning', c.s.vi), hanzi);
   } else if (listening) {
-    body.append(el('p', 'title', 'Câu này nghĩa là gì?'), el('p', 'meaning', 'Nghe, đoán nghĩa rồi mới lật.'));
+    options ??= makeOptions(c.s);
+    const list = el('div', 'options');
+    options.forEach((vi) => {
+      const b = el('button', 'option', vi);
+      b.addEventListener('click', () => choose(vi));
+      list.append(b);
+    });
+    body.append(el('p', 'meaning', 'Câu này nghĩa là gì?'), list);
   } else {
     body.append(el('p', 'title', c.s.vi), el('p', 'meaning', 'Nói câu này bằng tiếng Trung.'));
   }
 
-  if (revealed || !listening) {
+  if (!choosing) {
     const row = el('div', 'actions');
-    row.append(button(recording ? 'Dừng' : 'Thu âm', toggleRecord, true));
+    row.append(button(recording ? 'Dừng' : audio.hasTake() ? 'Thu lại' : 'Thu âm', toggleRecord, true));
     const mine = button('Nghe lại tao', () => {
       dialIdle();
       audio.playTake(dialIdle, () => fail('Không phát được bản thu.'));
@@ -149,17 +192,29 @@ function renderStudy(body, actions) {
   }
 
   const main = el('div', 'actions');
-  if (revealed) {
-    main.append(button('Chưa được', () => answer(false), true), button('Được', () => answer(true)));
+  if (choosing) {
+    main.append(button('Nghe', play));
+  } else if (revealed) {
+    if (listening) main.append(button('Nghe mẫu', play, true));
+    const grades = correct
+      ? [button('Chưa được', () => answer(false), true), button('Được', () => answer(true))]
+      : [button('Học lại sau', () => answer(false))];
+    // Thẻ nghe bắt buộc nói lại rồi mới chấm, trừ khi máy không mở được mic
+    if (listening) grades.forEach((b) => { b.disabled = recording || (!audio.hasTake() && !micFailed); });
+    if (listening) {
+      const row = el('div', 'actions');
+      row.append(...grades);
+      actions.push(main, row);
+      return;
+    }
+    main.append(...grades);
   } else {
-    if (listening) main.append(button('Nghe', play, true));
-    const flip = button('Lật đáp án', () => {
+    main.append(button('Lật đáp án', () => {
       audio.stopRecording();
       revealed = true;
       render();
-      if (!listening) play();
-    });
-    main.append(flip);
+      play();
+    }));
   }
   actions.push(main);
 }

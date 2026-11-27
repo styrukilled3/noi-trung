@@ -55,6 +55,11 @@ button:disabled { opacity: .4; cursor: default; }
 .metrics b { display: block; font-size: 30px; font-weight: 300; }
 .metrics span { font-size: 11px; color: var(--muted); }
 
+.options { display: grid; gap: 8px; margin-top: 8px; }
+.option { min-height: 48px; padding: 8px 16px; border-radius: 99px; background: #dcd7cd; color: var(--ink); font-size: 15px; }
+.verdict { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+.verdict.wrong { color: #a8321c; }
+
 .actions { display: flex; gap: 8px; }
 .pill { flex: 1; min-height: 56px; padding: 0 12px; border-radius: 99px; background: var(--night); color: var(--cream); font-size: 14px; font-weight: 500; }
 .pill.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }

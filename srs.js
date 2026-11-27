@@ -1,6 +1,6 @@
 const KEY = 'noi-trung-v1';
 const INTERVALS = [1, 2, 4, 8, 16];
-export const NEW_PER_DAY = 5;
+export const NEW_PER_DAY = 4;
 export const REVIEW_CAP = 30;
 
 export function today(offset = 0) {
@@ -73,7 +73,7 @@ export function grade(state, key, ok) {
     ...(ok ? {} : { lapsed: today() }),
   };
   const speakKey = `${id}:speak`;
-  if (mode === 'listen' && box >= 2 && !state.cards[speakKey]) {
+  if (mode === 'listen' && ok && !state.cards[speakKey]) {
     state.cards[speakKey] = { box: 1, due: today(1) };
   }
 }
