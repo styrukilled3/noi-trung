@@ -4,22 +4,26 @@ import * as speech from './speech.js';
 
 const $ = (id) => document.getElementById(id);
 const TICKS = 48;
+const SPEECH_ERRORS = {
+  'not-allowed': 'Mic hoặc nhận dạng giọng nói đang bị chặn.',
+  'service-not-allowed': 'Bật Đọc chính tả trên iPhone. Mở bằng icon mà lỗi thì thử Safari.',
+  'audio-capture': 'Không mở được mic.',
+  network: 'Nhận dạng giọng nói cần mạng.',
+};
 
 let sentences = [];
 let state = srs.load();
 let queue = [];
 let total = 0;
 let cleared = 0;
-let revealed = false;
-let options = null;
-let picked = null;
-let heard = false;
-let result = null;
-let micFailed = false;
+let graded = new Set();
+let card = null;
+let started = false;
 let tab = 'study';
 let notice = '';
 let day = srs.today();
 let rate = 1;
+let speechBroken = !speech.supported;
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -54,12 +58,6 @@ function setDial(ratio, value, label) {
   $('dialLabel').textContent = label;
 }
 
-const current = () => {
-  if (!queue.length) return null;
-  const [id, mode] = queue[0].split(':');
-  return { key: queue[0], mode, s: sentences.find((x) => x.id === id) };
-};
-
 const dialIdle = () => $('dial').classList.remove('playing', 'recording');
 
 function fail(message) {
@@ -68,134 +66,167 @@ function fail(message) {
   render();
 }
 
-function play() {
-  const c = current();
-  if (!c || audio.isRecording() || speech.isListening()) return;
-  dialIdle();
-  $('dial').classList.add('playing');
-  const done = () => {
-    dialIdle();
-    // Chỉ mở đáp án khi đúng thẻ đó phát hết câu
-    if (current() === null || current().key !== c.key || heard) return;
-    heard = true;
-    if (c.mode === 'listen' && !revealed && tab === 'study') render();
-  };
-  audio.playSentence(c.s, rate, done, () => fail('Máy không phát được giọng tiếng Trung. Chạy workflow tạo mp3.'), dialIdle);
+function makeOptions(s) {
+  const others = [...new Set(sentences.map((x) => x.vi).filter((vi) => vi !== s.vi))];
+  return srs.shuffle([s.vi, ...srs.shuffle(others).slice(0, 3)]);
 }
 
-async function toggleRecord() {
-  if (audio.isRecording()) { audio.stopRecording(); return; }
-  notice = '';
-  try {
-    const started = await audio.startRecording(() => { dialIdle(); render(); });
-    if (!started) return;
-    dialIdle();
-    $('dial').classList.add('recording');
-    render();
-  } catch (e) {
-    micFailed = true;
-    fail(`Không mở được mic (${e.name}). Cấp quyền mic rồi thử lại.`);
-  }
-}
-
-const SPEECH_ERRORS = {
-  'not-allowed': 'Mic hoặc nhận dạng giọng nói đang bị chặn.',
-  'service-not-allowed': 'Bật Đọc chính tả trên iPhone. Mở bằng icon mà vẫn lỗi thì thử Safari.',
-  'no-speech': 'Không nghe thấy gì, nói lại.',
-  network: 'Nhận dạng giọng nói cần mạng.',
-};
-
-function check() {
-  if (speech.isListening()) { speech.finish(); return; }
-  const c = current();
-  audio.stopRecording();
+function loadCard() {
+  speech.cancel();
   audio.stop();
   dialIdle();
   notice = '';
-  result = null;
+  if (!queue.length) { card = null; return; }
+  const id = queue[0];
+  const type = srs.cardType(state, id);
+  card = {
+    id,
+    s: sentences.find((x) => x.id === id),
+    type,
+    isNew: !state.cards[id],
+    phase: type === 'listen' ? 'listen' : speechBroken ? 'recall' : 'speak',
+    plays: 0,
+    picked: null,
+    options: null,
+    result: null,
+    failed: false,
+  };
+}
+
+function play() {
+  if (!card || speech.isListening()) return;
+  const mine = card;
+  dialIdle();
+  $('dial').classList.add('playing');
+  audio.playSentence(mine.s, rate, () => {
+    dialIdle();
+    if (card !== mine) return;
+    mine.plays += 1;
+    if (mine.phase === 'listen' && tab === 'study') { mine.phase = 'choose'; render(); }
+  }, () => fail('Máy không phát được câu mẫu.'), dialIdle);
+}
+
+// Chỉ lần làm đầu tiên trong buổi mới tính vào lịch ôn; lần học lại chỉ để luyện
+function commit(outcome) {
+  if (outcome === 'again') card.failed = true;
+  if (graded.has(card.id)) return;
+  graded.add(card.id);
+  srs.grade(state, card.id, outcome);
+  if (!srs.save(state)) notice = 'Trình duyệt không cho lưu tiến độ.';
+}
+
+function next() {
+  const { failed } = card;
+  const id = queue.shift();
+  // Câu sai quay lại sau 3 thẻ để nhớ lại khi còn nóng
+  if (failed) queue.splice(Math.min(3, queue.length), 0, id);
+  else cleared += 1;
+  loadCard();
+  render();
+  if (card?.phase === 'listen') play();
+}
+
+function choose(vi) {
+  card.picked = vi;
+  commit(vi !== card.s.vi ? 'again' : card.plays >= 3 ? 'hard' : 'good');
+  card.phase = 'shadow';
+  render();
+  play();
+}
+
+function talk() {
+  if (speech.isListening()) { speech.finish(); return; }
+  const mine = card;
+  audio.stop();
+  dialIdle();
+  notice = '';
   speech.listen((text) => {
     dialIdle();
-    result = speech.compare(c.s.zh, text);
-    revealed = true;
+    if (card !== mine) return;
+    mine.result = speech.compare(mine.s.zh, text);
+    if (mine.phase === 'speak') {
+      const { score } = mine.result;
+      commit(score >= 80 ? 'good' : score >= 60 ? 'hard' : 'again');
+      mine.phase = 'speakResult';
+      render();
+      play();
+      return;
+    }
     render();
   }, (code) => {
-    // Máy không nhận dạng được thì vẫn cho tự chấm để khỏi kẹt thẻ
-    if (code !== 'no-speech') micFailed = true;
-    fail(`${SPEECH_ERRORS[code] ?? 'Không chấm được.'} (${code})`);
+    dialIdle();
+    if (card !== mine) return;
+    if (code === 'no-speech' || code === 'aborted') { notice = 'Không nghe thấy gì, nói lại.'; render(); return; }
+    // Máy không nhận dạng được thì chuyển sang tự chấm cho hết buổi
+    speechBroken = true;
+    notice = `${SPEECH_ERRORS[code] ?? 'Máy không chấm được.'} (${code}) Chuyển sang tự chấm.`;
+    if (mine.phase === 'speak') mine.phase = 'recall';
+    render();
   });
   if (speech.isListening()) $('dial').classList.add('recording');
   render();
 }
 
-function scoreView(s) {
-  const box = el('div', 'score');
-  box.append(el('p', 'verdict', result.score >= 80 ? `Khớp ${result.score}%. Ổn.` : `Khớp ${result.score}%. Nói lại thử.`));
-  const syllables = s.syllables?.split(' ');
-  const row = el('p', 'syllables');
-  result.chars.forEach((ch, i) => {
-    row.append(el('span', result.hits[i] ? 'hit' : 'miss', syllables?.[i] ?? ch), ' ');
-  });
-  box.append(row, el('p', 'eyebrow', `Máy nghe được: ${result.heard}`));
-  return box;
-}
-
-function resetCard() {
-  revealed = false;
-  options = null;
-  picked = null;
-  heard = false;
-  result = null;
-  speech.cancel();
-}
-
-function shuffle(list) {
-  for (let i = list.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [list[i], list[j]] = [list[j], list[i]];
-  }
-  return list;
-}
-
-function makeOptions(s) {
-  const others = [...new Set(sentences.map((x) => x.vi).filter((vi) => vi !== s.vi))];
-  return shuffle([s.vi, ...shuffle(others).slice(0, 3)]);
-}
-
-function choose(vi) {
-  picked = vi;
-  revealed = true;
+function forget() {
+  commit('again');
+  card.phase = 'speakResult';
   render();
   play();
 }
 
+function reveal() {
+  card.phase = 'recallResult';
+  render();
+  play();
+}
+
+function selfGrade(ok) {
+  commit(ok ? 'good' : 'again');
+  next();
+}
+
+function begin() {
+  started = true;
+  render();
+  if (card?.phase === 'listen') play();
+}
+
 function startSession() {
-  audio.discardTake();
-  audio.stop();
-  dialIdle();
   day = srs.today();
   queue = srs.buildQueue(state, sentences);
   total = queue.length;
   cleared = 0;
-  resetCard();
+  graded = new Set();
+  started = false;
+  loadCard();
   render();
 }
 
-function answer(ok) {
-  const key = queue.shift();
-  srs.grade(state, key, ok);
-  notice = srs.save(state) ? '' : 'Trình duyệt không cho lưu tiến độ.';
-  if (ok) cleared += 1; else queue.push(key);
-  audio.discardTake();
-  audio.stop();
-  dialIdle();
-  resetCard();
-  render();
-  if (current()?.mode === 'listen') play();
+function pinyinView() {
+  const p = el('p', 'pinyin');
+  if (!card.result) { p.textContent = card.s.pinyin; return p; }
+  const syllables = card.s.syllables?.split(' ');
+  card.result.chars.forEach((ch, i) => {
+    p.append(el('span', card.result.hits[i] ? 'hit' : 'miss', syllables?.[i] ?? ch), ' ');
+  });
+  return p;
+}
+
+function answerView(body) {
+  const hanzi = el('p', 'hanzi', card.s.zh);
+  hanzi.lang = 'zh-CN';
+  body.append(pinyinView(), el('p', 'meaning', card.s.vi), hanzi);
+  if (card.result) body.append(el('p', 'eyebrow', `Máy nghe được: ${card.result.heard}`));
 }
 
 function renderStudy(body, actions) {
-  const c = current();
-  if (!c) {
+  const row = (...buttons) => {
+    const r = el('div', 'actions');
+    r.append(...buttons);
+    actions.push(r);
+  };
+
+  if (!card) {
     const done = state.log[srs.today()]?.done ?? 0;
     setDial(done ? 1 : 0, srs.streak(state), 'ngày liên tiếp');
     body.append(
@@ -204,88 +235,91 @@ function renderStudy(body, actions) {
     );
     return;
   }
-  const listening = c.mode === 'listen';
-  const recording = audio.isRecording();
-  const checking = speech.isListening();
-  setDial(total ? cleared / total : 0, queue.length,
-    checking ? 'đang nghe mày nói' : recording ? 'đang thu, chạm để dừng' : listening || revealed ? 'còn lại · chạm để nghe' : 'còn lại');
-  body.append(el('p', 'eyebrow', `${c.s.topic} · ${listening ? 'Nghe hiểu' : 'Nói'}`));
 
-  const choosing = listening && !revealed;
-  const correct = !listening || picked === c.s.vi;
+  if (!started) {
+    setDial(0, queue.length, 'thẻ hôm nay');
+    body.append(el('p', 'title', `Hôm nay ${queue.length} thẻ`), el('p', 'meaning', 'Khoảng 15 phút. Bật tiếng lên.'));
+    row(button('Bắt đầu', begin));
+    return;
+  }
 
-  if (revealed) {
-    if (listening) {
-      body.append(el('p', correct ? 'verdict' : 'verdict wrong', correct ? 'Chọn đúng. Giờ nói lại.' : `Sai, mày chọn: ${picked}. Nói lại câu này.`));
+  const listening = speech.isListening();
+  const progress = total ? cleared / total : 0;
+  const label = (idle) => (listening ? 'đang nghe mày nói' : idle);
+  body.append(el('p', 'eyebrow', `${card.s.topic} · ${card.type === 'listen' ? 'Nghe hiểu' : 'Nói'}${card.isNew ? ' · Câu mới' : ''}`));
+
+  switch (card.phase) {
+    case 'listen':
+      setDial(progress, queue.length, 'chạm để nghe');
+      body.append(el('p', 'title', 'Nghe hết câu'), el('p', 'meaning', 'Đáp án hiện ra khi nghe xong.'));
+      row(button('Nghe', play));
+      break;
+
+    case 'choose': {
+      setDial(progress, queue.length, 'chạm để nghe lại');
+      card.options ??= makeOptions(card.s);
+      const list = el('div', 'options');
+      card.options.forEach((vi) => {
+        const b = el('button', 'option', vi);
+        b.addEventListener('click', () => choose(vi));
+        list.append(b);
+      });
+      body.append(el('p', 'meaning', 'Câu này nghĩa là gì?'), list);
+      row(button('Nghe lại', play, true));
+      break;
     }
-    const hanzi = el('p', 'hanzi', c.s.zh);
-    hanzi.lang = 'zh-CN';
-    body.append(el('p', 'pinyin', c.s.pinyin), el('p', 'meaning', c.s.vi), hanzi);
-  } else if (listening && !heard) {
-    body.append(el('p', 'title', 'Nghe hết câu rồi chọn nghĩa'));
-  } else if (listening) {
-    options ??= makeOptions(c.s);
-    const list = el('div', 'options');
-    options.forEach((vi) => {
-      const b = el('button', 'option', vi);
-      b.addEventListener('click', () => choose(vi));
-      list.append(b);
-    });
-    body.append(el('p', 'meaning', 'Câu này nghĩa là gì?'), list);
-  } else {
-    body.append(el('p', 'title', c.s.vi), el('p', 'meaning', 'Nói câu này bằng tiếng Trung.'));
+
+    case 'shadow': {
+      const right = card.picked === card.s.vi;
+      setDial(progress, queue.length, label(speechBroken ? 'chạm để nghe mẫu' : 'chạm để nói theo'));
+      body.append(el('p', right ? 'verdict' : 'verdict wrong', right ? 'Đúng. Giờ nói theo.' : `Sai, mày chọn: ${card.picked}`));
+      if (card.result) body.append(el('p', 'verdict', `Khớp ${card.result.score}%`));
+      answerView(body);
+      if (speechBroken) {
+        body.append(el('p', 'eyebrow', 'Nói theo thành tiếng rồi bấm Tiếp.'));
+        row(button('Nghe mẫu', play, true), button('Tiếp', next));
+      } else if (listening) row(button('Xong', talk));
+      else if (card.result) row(button('Nói lại', talk, true), button('Tiếp', next));
+      else row(button('Bỏ qua', next, true), button('Nói', talk));
+      break;
+    }
+
+    case 'speak':
+      setDial(progress, queue.length, label('chạm để nói'));
+      body.append(el('p', 'title', card.s.vi), el('p', 'meaning', 'Nói câu này bằng tiếng Trung.'));
+      if (listening) row(button('Xong', talk));
+      else row(button('Không nhớ', forget, true), button('Nói', talk));
+      break;
+
+    case 'speakResult': {
+      setDial(progress, queue.length, label('chạm để nghe mẫu'));
+      const score = card.result?.score;
+      const verdict = score === undefined ? 'Ôn lại sau vài thẻ.'
+        : score >= 80 ? `Khớp ${score}%. Chuẩn.`
+          : score >= 60 ? `Khớp ${score}%. Tạm được.` : `Khớp ${score}%. Ôn lại sau vài thẻ.`;
+      body.append(el('p', score >= 60 ? 'verdict' : 'verdict wrong', verdict));
+      answerView(body);
+      if (listening) row(button('Xong', talk));
+      else if (score >= 80) row(button('Tiếp', next));
+      else row(button('Nói lại', talk, true), button('Tiếp', next));
+      break;
+    }
+
+    case 'recall':
+      setDial(progress, queue.length, 'tự nhớ rồi lật');
+      body.append(el('p', 'title', card.s.vi), el('p', 'meaning', 'Nói thành tiếng rồi lật đáp án.'));
+      row(button('Lật đáp án', reveal));
+      break;
+
+    case 'recallResult':
+      setDial(progress, queue.length, 'chạm để nghe mẫu');
+      answerView(body);
+      row(button('Chưa nhớ', () => selfGrade(false), true), button('Nhớ', () => selfGrade(true)));
+      break;
+
+    default:
+      break;
   }
-
-  if (result) body.append(scoreView(c.s));
-
-  if (!choosing) {
-    const row = el('div', 'actions');
-    row.append(button(recording ? 'Dừng' : audio.hasTake() ? 'Thu lại' : 'Thu âm', toggleRecord, true));
-    const mine = button('Nghe lại tao', () => {
-      dialIdle();
-      audio.playTake(dialIdle, () => fail('Không phát được bản thu.'));
-    }, true);
-    mine.disabled = recording || checking || !audio.hasTake();
-    row.firstChild.disabled = checking;
-    row.append(mine);
-    actions.push(row);
-  }
-
-  const checkButton = speech.supported ? button(checking ? 'Xong' : 'Chấm nói', check, result !== null) : null;
-  if (checkButton) checkButton.disabled = recording;
-
-  const main = el('div', 'actions');
-  if (choosing) {
-    main.append(button(heard ? 'Nghe lại' : 'Nghe', play));
-    actions.push(main);
-    return;
-  }
-  if (revealed) main.append(button('Nghe mẫu', play, true));
-  if (checkButton) main.append(checkButton);
-  if (!revealed) {
-    main.append(button('Lật đáp án', () => {
-      audio.stopRecording();
-      speech.cancel();
-      dialIdle();
-      revealed = true;
-      render();
-      play();
-    }, checkButton !== null));
-    actions.push(main);
-    return;
-  }
-
-  const suggestOk = result === null || result.score >= 80;
-  const grades = correct
-    ? [button('Chưa được', () => answer(false), suggestOk), button('Được', () => answer(true), !suggestOk)]
-    : [button('Học lại sau', () => answer(false))];
-  // Thẻ nghe bắt buộc nói lại rồi mới chấm, trừ khi máy không mở được mic
-  const spoke = audio.hasTake() || result !== null || micFailed;
-  grades.forEach((g) => { g.disabled = recording || checking || (listening && !spoke); });
-  const gradeRow = el('div', 'actions');
-  gradeRow.append(...grades);
-  if (main.childElementCount) actions.push(main);
-  actions.push(gradeRow);
 }
 
 function exportData() {
@@ -320,21 +354,19 @@ function resetData() {
   if (!confirm('Xóa toàn bộ tiến độ và học lại từ đầu?')) return;
   const fresh = srs.reset();
   state = fresh.state;
-  notice = fresh.saved ? '' : 'Trình duyệt không cho lưu tiến độ.';
-  micFailed = false;
   startSession();
   showTab('study');
+  if (!fresh.saved) fail('Trình duyệt không cho lưu tiến độ.');
 }
 
 function renderStats(body, actions) {
-  const learned = sentences.filter((s) => state.cards[`${s.id}:listen`]).length;
-  const solid = Object.values(state.cards).filter((c) => c.box >= 4).length;
-  setDial(sentences.length ? learned / sentences.length : 0, learned, `trên ${sentences.length} câu đã học`);
+  const levels = Object.values(state.cards).map((c) => c.level);
+  setDial(sentences.length ? levels.length / sentences.length : 0, levels.length, `trên ${sentences.length} câu đã học`);
   const metrics = el('div', 'metrics');
   for (const [value, label] of [
     [srs.streak(state), 'ngày liên tiếp'],
-    [srs.dueKeys(state, sentences).length, 'thẻ đến hạn'],
-    [solid, 'thẻ đã chắc'],
+    [srs.dueIds(state, sentences).length, 'thẻ đến hạn'],
+    [levels.filter((l) => l >= 4).length, 'câu đã chắc'],
   ]) {
     const item = el('div');
     item.append(el('b', '', value), el('span', '', label));
@@ -359,7 +391,6 @@ function render() {
 function showTab(name) {
   tab = name;
   speech.cancel();
-  audio.discardTake();
   audio.stop();
   dialIdle();
   document.querySelectorAll('[data-tab]').forEach((b) => {
@@ -388,12 +419,13 @@ async function init() {
     $('speed').textContent = `${rate}x`;
     $('speed').setAttribute('aria-pressed', rate !== 1);
   });
-  $('dialButton').setAttribute('aria-label', 'Nghe câu mẫu hoặc dừng thu');
+  $('dialButton').setAttribute('aria-label', 'Nghe câu mẫu hoặc nói');
   $('dialButton').addEventListener('click', () => {
-    if (tab !== 'study') return;
-    if (audio.isRecording()) { audio.stopRecording(); return; }
+    if (tab !== 'study' || !card) return;
+    if (!started) { begin(); return; }
     if (speech.isListening()) { speech.finish(); return; }
-    if (current()?.mode === 'listen' || revealed) play();
+    if (['shadow', 'speak'].includes(card.phase) && !speechBroken) { talk(); return; }
+    if (card.phase !== 'recall') play();
   });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && day !== srs.today()) startSession();
